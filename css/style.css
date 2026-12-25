@@ -1630,6 +1630,9 @@ body.dark .project-tag {
 }
 
 
+
+
+
 /* ===== Лаба №13: поиск, форма, кнопки «Заказать» ===== */
 .project-search {
     margin-bottom: 1.2rem;
@@ -1751,6 +1754,126 @@ body.dark .project-tag {
 }
 
 body.dark .project-search input {
+    background: #1d1f31;
+    border-color: var(--border);
+    color: var(--ink);
+}
+
+
+
+
+
+/* ===== Лаба №14: избранное, спиннер, состояния формы ===== */
+[hidden] {
+    display: none !important;
+}
+
+.project-item {
+    position: relative;
+}
+
+.heart-btn {
+    position: absolute;
+    top: .8rem;
+    right: .8rem;
+    width: 2.4rem;
+    height: 2.4rem;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .92);
+    color: #e5484d;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 .2rem .6rem rgba(32, 34, 53, .18);
+}
+
+.heart-btn:hover {
+    transform: scale(1.08);
+}
+
+.favorites-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .8rem;
+    margin-bottom: .6rem;
+}
+
+.favorites-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 2rem;
+    padding: .5rem 1rem;
+    font-size: .9rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.favorites-btn.active {
+    background: #e5484d;
+    border-color: #e5484d;
+    color: #fff;
+}
+
+#favorites-count {
+    color: var(--muted);
+    font-size: .9rem;
+    font-weight: 700;
+}
+
+#visits-counter {
+    margin: 0;
+    padding: .2rem 1rem 1.2rem;
+    text-align: center;
+    color: #b9b7ce;
+    font-size: .85rem;
+}
+
+/* состояния формы: Loading, Success, Error */
+#form-status {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    margin-top: .8rem;
+    font-weight: 700;
+}
+
+.spinner {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    border: .2rem solid rgba(255, 255, 255, .25);
+    border-top-color: #b6a3ff;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+#form-status.loading {
+    color: #cdbfff;
+}
+
+#form-status.success {
+    color: #7ee2b0;
+}
+
+#form-status.error {
+    color: #ff9d9d;
+}
+
+#send-btn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+body.dark .favorites-btn:not(.active) {
     background: #1d1f31;
     border-color: var(--border);
     color: var(--ink);

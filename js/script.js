@@ -930,4 +930,325 @@ for (const button of orderButtons) {
 // Если origin уже есть, проверьте его командой git remote -v.
 
 // Начальный вызов после подключения всех событий
+
+
+
+
+
+
+// ======================================================================
+// ЛАБОРАТОРНАЯ №14. JSON, Storage, таймеры и асинхронность
+// ======================================================================
+
+// ----- Вспомогательные функции -----
+// Безопасно читает JSON из LocalStorage: при отсутствии ключа или ошибке вернёт fallback
+function readJSON(key, fallback) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? "null");
+    return value ?? fallback;
+  } catch (err) {
+    return fallback;                              // повреждённый JSON (SyntaxError)
+  }
+}
+
+// Заменяет прежний обработчик: наш слушатель срабатывает первым (capture)
+// и останавливает старые, поэтому дублей нет. Старые блоки можно не удалять.
+function replaceHandler(element, type, handler) {
+  element.addEventListener(type, (event) => {
+    event.stopImmediatePropagation();
+    handler(event);
+  }, true);
+}
+
+// ===== Задание 01. Работа с JSON =====
+const jsonProjects = JSON.stringify(projects);
+const restored = JSON.parse(jsonProjects);
+console.log(typeof jsonProjects, restored.length);     // string 12
+console.log(restored.length === projects.length);      // true
+
+// ===== Задание 02. Работа с LocalStorage =====
+// Выполняется на отдельной странице storage-test.html (в окне инкогнито).
+// На рабочем сайте clear() не вызываем, чтобы не удалить тему, фильтры и избранное.
+
+// ===== Задание 03. Сохранение темы =====
+const themeToggle = document.querySelector(".theme-toggle");
+
+function applyTheme(dark) {
+  document.body.classList.toggle("dark", dark);
+  themeToggle.textContent = dark ? "☀" : "☾";
+  themeToggle.setAttribute("aria-pressed", String(dark));
+  themeToggle.setAttribute("aria-label", dark ? "Включить светлую тему" : "Включить тёмную тему");
+}
+
+applyTheme(localStorage.getItem("theme") === "dark");     // восстановление при загрузке
+
+replaceHandler(themeToggle, "click", () => {               // заменяет прежний обработчик
+  const dark = !document.body.classList.contains("dark");
+  applyTheme(dark);
+  localStorage.setItem("theme", dark ? "dark" : "light");
+});
+
+// ===== Задание 04. Сохранение фильтров =====
+function saveFilters() {
+  localStorage.setItem("filters", JSON.stringify({ category, technology, sortBy }));
+}
+
+const savedFilters = readJSON("filters", {});
+
+// используем только допустимые значения (кнопка категории или option существуют)
+const categoryOk = Array.from(categoryButtons).some((button) => button.dataset.category === savedFilters.category);
+const technologyOk = Array.from(techSelect.options).some((option) => option.value === savedFilters.technology);
+const sortOk = Array.from(sortSelect.options).some((option) => option.value === savedFilters.sortBy);
+
+if (categoryOk) category = savedFilters.category;
+if (technologyOk) technology = savedFilters.technology;
+if (sortOk) sortBy = savedFilters.sortBy;
+
+// интерфейс совпадает с состоянием
+for (const button of categoryButtons) {
+  const active = button.dataset.category === category;
+  button.classList.toggle("active", active);
+  button.setAttribute("aria-pressed", String(active));
+}
+techSelect.value = technology;
+sortSelect.value = sortBy;
+// saveFilters() вызывается внутри updateProjects() (см. задание 08), то есть после любого изменения фильтра
+
+// ===== Задание 05. Сохранение черновика =====
+function updateMessageCounter() {
+  messageCount.textContent = messageInput.value.length;
+}
+
+messageInput.value = (localStorage.getItem("draft") ?? "").slice(0, 500);
+updateMessageCounter();
+
+messageInput.addEventListener("input", () => {
+  localStorage.setItem("draft", messageInput.value);       // сохраняем только текст сообщения
+});
+
+// ===== Задание 06. SessionStorage =====
+const visits = Number(sessionStorage.getItem("visits") ?? 0) + 1;
+sessionStorage.setItem("visits", String(visits));
+console.log(visits);
+
+const visitsCounter = document.createElement("p");
+visitsCounter.id = "visits-counter";
+visitsCounter.textContent = "Загрузок страницы в этой вкладке: " + visits;
+document.querySelector(".footer").appendChild(visitsCounter);
+// Отличие: SessionStorage живёт, пока открыта вкладка (переживает F5), а LocalStorage хранится дольше.
+
+// ===== Задание 07. Добавление в избранное =====
+const storedFavorites = readJSON("favorites", []);
+let favorites = Array.isArray(storedFavorites) ? storedFavorites : [];   // храним только ID
+
+function toggleFavorite(id) {
+  if (favorites.includes(id)) {
+    favorites = favorites.filter((item) => item !== id);
+  } else {
+    favorites.push(id);
+  }
+  localStorage.setItem("favorites", JSON.stringify(favorites));
+  updateProjects();
+}
+
+// Добавляем сердечко в карточку: оборачиваем прежнюю createProjectCard()
+const createCardBase = createProjectCard;
+createProjectCard = function (project) {
+  const card = createCardBase(project);
+  const isFavorite = favorites.includes(project.id);
+
+  const heart = document.createElement("button");
+  heart.type = "button";
+  heart.classList.add("heart-btn");
+  heart.textContent = isFavorite ? "♥" : "♡";
+  heart.setAttribute("aria-pressed", String(isFavorite));
+  heart.setAttribute("aria-label", "Избранное");
+  heart.addEventListener("click", () => toggleFavorite(project.id));
+
+  card.appendChild(heart);
+  return card;
+};
+
+// ===== Задание 08. Фильтрация избранного =====
+let onlyFavorites = false;
+
+function filterFavorites(items) {
+  return onlyFavorites ? items.filter((project) => favorites.includes(project.id)) : items;
+}
+
+const favoritesBar = document.createElement("div");
+favoritesBar.classList.add("favorites-bar");
+
+const favoritesBtn = document.createElement("button");
+favoritesBtn.type = "button";
+favoritesBtn.id = "favorites-toggle";
+favoritesBtn.classList.add("favorites-btn");
+favoritesBtn.textContent = "♥ Избранное";
+favoritesBtn.setAttribute("aria-pressed", "false");
+
+const favoritesCount = document.createElement("span");
+favoritesCount.id = "favorites-count";
+
+favoritesBar.appendChild(favoritesBtn);
+favoritesBar.appendChild(favoritesCount);
+document.querySelector("#count").before(favoritesBar);
+
+function updateFavoritesCount() {
+  favoritesCount.textContent = "В избранном: " + favorites.length;
+}
+
+favoritesBtn.addEventListener("click", () => {
+  onlyFavorites = !onlyFavorites;
+  favoritesBtn.classList.toggle("active", onlyFavorites);
+  favoritesBtn.setAttribute("aria-pressed", String(onlyFavorites));
+  limit = 4;                                              // при смене режима лимит сбрасывается
+  updateProjects();
+});
+
+// Единое обновление: поиск, категория, технология, избранное, сортировка, вывод, счётчики
+updateProjects = function () {
+  const bySearch = searchProjects(projects, query);
+  const byCategory = filterProjects(bySearch, category);
+  const byTechnology = filterByTechnology(byCategory, technology);
+  const byFavorites = filterFavorites(byTechnology);       // фильтр до подсчёта и вывода
+  const sorted = sortProjects(byFavorites, sortBy);
+  renderProjects(sorted, limit);
+  updateCounter(sorted.length);
+  updateEmptyState(sorted);
+  updateFavoritesCount();
+  saveFilters();                                           // задание 04
+};
+
+// ===== Задание 09–10. Автоматический слайдер и управление таймером =====
+const reviewsSlider = document.querySelector("#reviews .container");   // контейнер отзывов
+let intervalId = null;
+
+function startSlider() {
+  if (intervalId !== null) return;                         // второй интервал не создаём
+  intervalId = setInterval(nextSlide, 2000);
+}
+
+function stopSlider() {
+  clearInterval(intervalId);
+  intervalId = null;                                       // clearInterval не сбрасывает ID сам
+}
+
+reviewsSlider.addEventListener("mouseenter", stopSlider);
+reviewsSlider.addEventListener("mouseleave", startSlider);
+startSlider();
+
+// ===== Задание 11. Debounce =====
+function debounce(fn, delay = 300) {
+  let timerId;
+  return (...args) => {                                    // Rest: собираем аргументы
+    clearTimeout(timerId);
+    timerId = setTimeout(() => fn(...args), delay);        // Spread: передаём аргументы
+  };
+}
+
+const delayedUpdate = debounce(updateProjects, 300);       // создаём один раз
+
+replaceHandler(searchInput, "input", () => {               // заменяет прежний обработчик поиска
+  query = searchInput.value;                               // состояние обновляем сразу
+  limit = 4;
+  delayedUpdate();                                         // рендер откладываем на 300 мс
+});
+// Кнопка «Очистить» (лаба №13) обновляет результаты сразу, без задержки.
+
+// ===== Задание 12. Promise =====
+function sendForm(success = true) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (success) resolve("Заявка принята!");
+      else reject(new Error("Ошибка отправки"));
+    }, 2000);
+  });
+}
+
+sendForm(true).then(console.log).catch((err) => console.log(err.message))
+  .finally(() => console.log("Завершено (успех)"));
+sendForm(false).then(console.log).catch((err) => console.log(err.message))
+  .finally(() => console.log("Завершено (ошибка)"));
+
+// ===== Задание 14. Состояния интерфейса =====
+// Блок статуса и id кнопки создаются здесь, поэтому HTML менять не нужно.
+const formStatus = document.createElement("div");
+formStatus.id = "form-status";
+formStatus.setAttribute("role", "status");
+formStatus.hidden = true;
+
+const statusSpinner = document.createElement("span");
+statusSpinner.classList.add("spinner");
+statusSpinner.hidden = true;
+
+const statusText = document.createElement("span");
+statusText.id = "status-text";
+
+formStatus.appendChild(statusSpinner);
+formStatus.appendChild(statusText);
+
+const oldFeedback = document.querySelector("#form-feedback");
+if (oldFeedback) {
+  oldFeedback.before(formStatus);
+} else {
+  contactForm.appendChild(formStatus);
+}
+
+const sendBtn = contactForm.querySelector('button[type="submit"]');
+sendBtn.id = "send-btn";
+
+function setState(type, message = "") {
+  formStatus.classList.remove("loading", "success", "error");
+  formStatus.classList.add(type);
+  formStatus.hidden = false;
+  statusSpinner.hidden = type !== "loading";               // спиннер только при Loading
+  statusText.textContent = message;
+  sendBtn.disabled = type === "loading";                   // кнопка заблокирована при Loading
+}
+
+// ===== Задание 13. Асинхронная обработка формы =====
+let sending = false;
+
+replaceHandler(contactForm, "submit", async (event) => {   // заменяет прежний submit
+  event.preventDefault();
+  if (sending) return;                                     // защита от повторной отправки
+
+  // шесть проверок лабораторной №13, каждая вызывается отдельно
+  const checks = [validateName(), validateEmail(), validatePhone(),
+    validateService(), validateMessage(), validateAgreement()];
+  if (!checks.every(Boolean)) {
+    setState("error", "Исправьте ошибки в форме.");
+    return;
+  }
+
+  const data = Object.fromEntries(new FormData(contactForm));   // данные собираем до блокировки
+  console.log("Данные формы (локально, на сервер не уходят):", data);
+
+  sending = true;
+  setState("loading", "Отправляем...");
+
+  try {
+    // для проверки замените случайное условие на true или false
+    const result = await sendForm(Math.random() > 0.3);
+    contactForm.reset();
+    resetFormState();                                      // очищаем ошибки и стили полей
+    updateMessageCounter();
+    localStorage.removeItem("draft");                      // при успехе черновик удаляем
+    setState("success", result);
+  } catch (err) {
+    setState("error", err.message);                        // при ошибке данные и черновик остаются
+  } finally {
+    sending = false;
+    sendBtn.disabled = false;
+  }
+});
+
+// ===== Задание 15. Финальное объединение и GitHub =====
+// Команды (терминал, папка проекта):
+//   git status
+//   git add .
+//   git commit -m "Complete laboratory work 14"
+//   git push
+
+// Начальный вызов: восстановленные фильтры и избранное попадают в интерфейс
 updateProjects();
